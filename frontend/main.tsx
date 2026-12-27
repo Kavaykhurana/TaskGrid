@@ -124,6 +124,7 @@ function App() {
           }}
         >
           <h2>{register ? "Create an account" : "Welcome back"}</h2>
+          {location.hostname.endsWith(".onrender.com") && <small>Temporary demo. Use test data only. Accounts and workflows may reset after inactivity or deployment. Export workflows to keep them.</small>}
           <label>
             Email
             <input name="email" type="email" autoComplete="email" required />
@@ -274,6 +275,7 @@ function Dashboard({
         </button>
       </header>
       <main className={draft ? "wide" : ""}>
+        {location.hostname.endsWith(".onrender.com") && <small>Temporary demo · Export workflows before leaving.</small>}
         {alert}
         {draft ? (
           <Editor

@@ -12,18 +12,5 @@ services:
         generateValue: true
       - key: JAVA_TOOL_OPTIONS
         value: "-Xmx250m -Xss512k -XX:ActiveProcessorCount=2 -XX:+UseSerialGC"
-      - key: PGHOST
-        fromDatabase: {name: taskgrid-db, property: host}
-      - key: SPRING_DATASOURCE_URL
-        value: 'jdbc:postgresql://${PGHOST}:5432/taskgrid'
-      - key: SPRING_DATASOURCE_USERNAME
-        fromDatabase: {name: taskgrid-db, property: user}
-      - key: SPRING_DATASOURCE_PASSWORD
-        fromDatabase: {name: taskgrid-db, property: password}
       - key: SERVER_FORWARD_HEADERS_STRATEGY
         value: framework
-databases:
-  - name: taskgrid-db
-    databaseName: taskgrid
-    plan: free
-    ipAllowList: []
