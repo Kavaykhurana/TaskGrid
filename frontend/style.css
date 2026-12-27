@@ -585,3 +585,37 @@ hr {
     white-space: nowrap;
   }
 }
+
+main, .editor > *, .settings > *, .grow { min-width: 0; overflow-wrap: anywhere; }
+.editorbar button:disabled { cursor: default; }
+@media (max-width: 940px) {
+  .editor { grid-template-columns: minmax(0, 1fr); }
+  .canvas { min-height: 280px; }
+  aside { overflow: visible; }
+}
+@media (max-width: 680px) {
+  header { gap: 8px; }
+  nav { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); }
+  nav button { padding-inline: 2px; }
+  header > button { padding-inline: 8px; }
+  .editorbar { gap: 6px; }
+  .editorbar input { flex: 1; min-width: 0; }
+  .editorbar small { text-align: right; }
+  .editorbar .button { margin-right: auto; }
+  .editorbar button, .editorbar .button { padding: 10px 8px; gap: 4px; }
+  .palette { padding: 5px; margin: 8px 0; }
+  .line:not(button) > div.grow { flex-basis: 100%; }
+  .line:not(button) > button:last-child { margin-left: auto; }
+  .line button { margin-top: 0; }
+  .box, .settings > section, .settings > form { padding: 16px; }
+  .box h3 { flex-basis: 100%; }
+  .auth h1 { font-size: clamp(44px, 15vw, 58px); }
+}
+.sampleChoice { display:flex; gap:10px; align-items:center; font-size:14px; line-height:1.4; margin-top:18px; }
+.sampleChoice input { width:18px; height:18px; margin:0; accent-color:var(--ink); flex:none; }
+.samplePanel { background:var(--mist); padding:20px; margin-top:24px; border-radius:14px; }
+.samplePanel strong { font-size:21px; letter-spacing:-.04em; }
+.samplePanel small { display:block; margin-top:4px; }
+.samplePanel button { background:white; }
+.lastRun { background:transparent; text-transform:capitalize; font-weight:500; }
+@media(max-width:480px){.lastRun { padding:6px; font-size:12px; } .lastRun svg { display:none; }}

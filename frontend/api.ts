@@ -56,7 +56,7 @@ async function send(
   return fetch("/api" + path, {
     method,
     headers: {
-      ...(token && { Authorization: "Bearer " + token }),
+      ...(token && !path.startsWith("/auth/") && { Authorization: "Bearer " + token }),
       ...(body !== undefined && { "Content-Type": "application/json" }),
     },
     body: JSON.stringify(body),
@@ -90,6 +90,10 @@ export async function request(path: string, method = "GET", body?: unknown) {
   } catch {
     value = null;
   }
+  if (r.status === 409 && path.startsWith("/workspaces/") && path.includes("/workflows/"))
+    throw Error("This workflow changed elsewhere. Export your edits before reopening it.");
+  if (r.status === 409 && path === "/auth/register") throw Error("That email is already registered. Sign in instead.");
+  if (r.status === 401 && path === "/auth/login") throw Error("Check your email and password.");
   if (!r.ok)
     throw Error(
       value?.message ||

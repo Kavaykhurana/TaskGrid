@@ -11,6 +11,16 @@ services:
       - key: GRID_SECRET
         generateValue: true
       - key: JAVA_TOOL_OPTIONS
-        value: "-Xmx250m -Xss512k -XX:ActiveProcessorCount=2 -XX:+UseSerialGC"
+        value: "-Xmx250m -Xss512k -XX:ActiveProcessorCount=2 -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
       - key: SERVER_FORWARD_HEADERS_STRATEGY
         value: framework
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+        value: "5"
+      - key: SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE
+        value: "0"

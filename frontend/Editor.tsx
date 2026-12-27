@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, type RefObject } from "react";
 import {
   ReactFlow,
   Background,
@@ -116,6 +116,7 @@ function Step({ id, data, selected }: NodeProps<Block>) {
 }
 const nodeTypes = { block: Step };
 export default function Editor({
+  dirty,
   initial,
   base,
   back,
@@ -124,6 +125,7 @@ export default function Editor({
   attempt,
   busy,
 }: {
+  dirty: RefObject<boolean>;
   initial: Workflow;
   base: string;
   back: () => void;
@@ -154,7 +156,7 @@ export default function Editor({
   const [selected, select] = useState(nodes[0]?.id);
   const [input, setInput] = useState("{}");
   const [from, setFrom] = useState("");
-  const [saved, setSaved] = useState("");
+
   const node = nodes.find((n) => n.id === selected);
   const definition = {
     nodes: nodes.map(({ id, position, data }) => ({
@@ -177,6 +179,15 @@ export default function Editor({
     version: flow.version,
   };
   const fingerprint = JSON.stringify(payload);
+  const [saved, setSaved] = useState(initial.id ? fingerprint : "");
+  const changed = saved !== fingerprint;
+  useEffect(() => {
+    dirty.current = changed;
+    if (!changed) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload",warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [changed, dirty]);
   function add(
     kind: Kind,
     position = {
@@ -202,6 +213,7 @@ export default function Editor({
   }
   async function save() {
     if (!flow.name.trim()) throw Error("Name your workflow first.");
+    if (!nodes.length) throw Error("Add a step before saving.");
     const w = await request(
       base + "/workflows" + (flow.id ? "/" + flow.id : ""),
       flow.id ? "PUT" : "POST",
@@ -209,7 +221,7 @@ export default function Editor({
     );
     setFlow(w);
     update(w);
-    setSaved(JSON.stringify({ ...payload, version: w.version }));
+    setSaved(JSON.stringify({ ...payload, name:w.name, cron:w.cron || null, version: w.version }));
     return w;
   }
   function change(k: string, v: unknown) {
@@ -228,13 +240,14 @@ export default function Editor({
           <ArrowLeft />
         </button>
         <input
+          maxLength={120}
           aria-label="Workflow name"
           value={flow.name}
           onChange={(e) => setFlow({ ...flow, name: e.target.value })}
         />
         <small>
           {saved === fingerprint ? "Saved · " : ""}
-          {flow.version ? "v" + flow.version : "Draft"}
+          {flow.version != null ? "v" + flow.version : "Draft"}
         </small>
         <a
           className="button"
@@ -248,7 +261,7 @@ export default function Editor({
           Export
         </a>
         <button
-          disabled={busy}
+          disabled={busy || !changed}
           onClick={() =>
             attempt(async () => {
               await save();
@@ -278,7 +291,7 @@ export default function Editor({
           }
         >
           <Play />
-          Save & run
+          {changed ? "Save & run" : "Run"}
         </button>
       </div>
       <div className="palette row">
@@ -317,8 +330,12 @@ export default function Editor({
             nodeTypes={nodeTypes}
             onInit={setCanvas}
             onNodeClick={(_, n) => select(n.id)}
+            onNodesDelete={(deleted) => {
+              if (deleted.some(n=>n.id===selected)) select("");
+            }}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
+            isValidConnection={(c) => c.source !== c.target && !edges.some(e=>e.source===c.source && e.target===c.target)}
             onConnect={(c) =>
               setEdges((es) =>
                 addEdge({ ...c, label: c.sourceHandle ?? undefined }, es),
@@ -337,6 +354,7 @@ export default function Editor({
           </ReactFlow>
         </div>
         <aside key={selected}>
+          {!node && <p>Select a step to configure it, or add one from the toolbar.</p>}
           {node && (
             <>
               <div className="row">
@@ -405,7 +423,7 @@ export default function Editor({
                       Choose predecessor
                     </option>
                     {nodes
-                      .filter((n) => n !== node)
+                      .filter((n) => n.id !== node.id && !edges.some(e => e.source === n.id && e.target === node.id))
                       .flatMap((n) =>
                         (n.data.kind === "CONDITION"
                           ? ["true", "false"]

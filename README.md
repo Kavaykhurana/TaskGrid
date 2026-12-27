@@ -12,7 +12,7 @@ With Docker Compose v2 and port 8080 available, run
 docker compose up --build
 ```
 
-Open http://localhost:8080 and create an account. Select **Prepare incoming data**, review the steps and choose **Save & run**. The first account in each personal workspace is its administrator. Invite existing accounts in Workspace. Each workspace belongs to an organization.
+Open http://localhost:8080 and create an account. Leave the sample option checked to create a separate Northstar workspace with four branching workflows and eight real executions using synthetic inputs. Switch to My workspace for a blank library. Select **Prepare incoming data**, review the steps and choose **Save & run**. The first account in each personal workspace is its administrator. Invite existing accounts in Workspace. Each workspace belongs to an organization.
 
 ```sh
 docker compose up -d --no-deps --wait --scale worker=3 worker
@@ -78,6 +78,14 @@ One short closed-loop k6 run per configuration, four virtual users, 24 submissio
 
 ## Render
 
-Connect this repository as a Render Blueprint with render.yaml. The preview runs PostgreSQL on loopback inside the free web container. Its storage is ephemeral. Export graphs before leaving and use only disposable data. For separate managed PostgreSQL use render-managed.yaml in a workspace with database capacity. GitHub Actions runs Maven, the UI build, Compose, Playwright and a short k6 check. The web service requests deployment after passing checks. Verify /actuator/health and run a template. The free demo uses GRID_MODE=all with a four-thread local executor and PostgreSQL, without external RabbitMQ, Redis or MongoDB. Sleeping services delay cron and preview data may reset. For distributed hosting use separate api and worker services with the network and environment settings from Compose. Keep worker ports internal. Preserve GRID_SECRET across redeployments.
+[Open TaskGrid](https://taskgrid-xeug.onrender.com). The Render web service uses persistent PostgreSQL on Neon Free. There is no local database fallback. On a new Blueprint deployment supply these secret environment variables from a dedicated Neon project.
+
+* SPRING_DATASOURCE_URL uses the direct host in `jdbc:postgresql://HOST:5432/DATABASE?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory`
+* SPRING_DATASOURCE_USERNAME and SPRING_DATASOURCE_PASSWORD hold the database role and password.
+* Keep GRID_SECRET stable across releases for encrypted credentials and signing keys.
+
+Flyway initializes the database. The alternative render-managed.yaml provisions Render PostgreSQL where capacity permits. GitHub Actions runs Maven, the UI build, Compose, Playwright and k6. Verify /actuator/health and run a template after deployment.
+
+Render uses GRID_MODE=all, a four-thread executor and PostgreSQL. The free web service can sleep, delaying scheduled runs until it wakes. Polling keeps Neon active while the app runs and consumes free compute hours. For independent workers, RabbitMQ, Redis and MongoDB, use the distributed Compose configuration. Keep worker ports internal.
 
 Live SMTP, OAuth and AI providers require separate credentials. Review egress, backups, retention, public registration and metrics access before production use.

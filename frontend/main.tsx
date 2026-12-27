@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Workflow as Icon,
@@ -62,7 +62,7 @@ function usePending() {
     alert: error && (
       <div role="alert">
         {error}
-        <button onClick={() => fail("")}>Dismiss</button>
+        <button type="button" onClick={() => fail("")}>Dismiss</button>
       </div>
     ),
   };
@@ -73,14 +73,14 @@ function App() {
     [register, toggle] = useState(true),
     [ready, init] = useState(false);
   const { attempt, busy, alert } = usePending();
-  async function load() {
+  async function load(preferred?: string) {
     const data = await request("/workspaces");
     set(data);
-    pick(data[0]?.id);
+    pick(preferred || data[0]?.id);
   }
   useEffect(() => {
     renew()
-      .then(load)
+      .then(() => load())
       .catch(() => {})
       .finally(() => init(true));
     const clear = () => set([]);
@@ -117,14 +117,16 @@ function App() {
               await request(
                 "/auth/" + (register ? "register" : "login"),
                 "POST",
-                data,
+                { email:data.email, password:data.password },
               );
-              await load();
+              if (register && data.samples) {
+                const sample = await request("/samples", "POST");
+                await load(sample.id);
+              } else await load();
             });
           }}
         >
           <h2>{register ? "Create an account" : "Welcome back"}</h2>
-          {location.hostname.endsWith(".onrender.com") && <small>Temporary demo. Use test data only. Accounts and workflows may reset after inactivity or deployment. Export workflows to keep them.</small>}
           <label>
             Email
             <input name="email" type="email" autoComplete="email" required />
@@ -141,6 +143,7 @@ function App() {
             />
           </label>
           <small>Use 10–72 bytes for your password.</small>
+          {register && <label className="sampleChoice"><input type="checkbox" name="samples" defaultChecked /> Include a sample workspace with four workflows</label>}
           <button className="primary" disabled={busy}>
             {register ? "Create account" : "Sign in"}
             <ArrowUpRight />
@@ -158,6 +161,7 @@ function App() {
       <Dashboard
         key={space.id}
         {...{ space, spaces, pick }}
+        samples={async () => load((await request("/samples","POST")).id)}
         add={async (data) => {
           const w = await request("/workspaces", "POST", data);
           await load();
@@ -179,12 +183,14 @@ function Dashboard({
   spaces,
   pick,
   add,
+  samples,
   logout,
 }: {
   space: Workspace;
   spaces: Workspace[];
   pick: (id: string) => void;
   add: (d: unknown) => Promise<void>;
+  samples: () => Promise<void>;
   logout: () => void;
 }) {
   const base = "/workspaces/" + space.id,
@@ -198,6 +204,8 @@ function Dashboard({
     [detail, show] = useState<Run>(),
     [versions, history] = useState<Workflow[]>([]),
     [answer, explain] = useState("");
+  const dirty = useRef(false);
+  const canLeave = () => !busy && (!dirty.current || confirm("Discard unsaved workflow changes?"));
   const [loading, setLoading] = useState(true);
   const { attempt, busy, fail, alert } = usePending();
   async function reload() {
@@ -209,7 +217,12 @@ function Dashboard({
     attempt(reload);
     return subscribe(base, stream, connect);
   }, []);
+  useEffect(() => {
+    if (versions.length) document.getElementById("versions")?.scrollIntoView({ block: "start" });
+  }, [versions]);
+  useEffect(() => { window.scrollTo(0,0); }, [page, draft, detail?.id]);
   function navigate(n: number) {
+    dirty.current = false;
     go(n);
     open(undefined);
     show(undefined);
@@ -218,6 +231,10 @@ function Dashboard({
     fail("");
   }
   function inspect(id: string) {
+    if (detail?.id === id) {
+      document.getElementById("inspector")?.scrollIntoView();
+      return;
+    }
     navigate(1);
     show({ id, status: "Loading", workflow: "", createdAt: "" });
   }
@@ -234,7 +251,7 @@ function Dashboard({
           timer = window.setTimeout(pull, 1200);
         else stream(await request(base + "/runs"));
       } catch (e) {
-        if (!stop) fail((e as Error).message);
+        if (!stop) {show(undefined); fail((e as Error).message);}
       }
     }
     pull();
@@ -253,7 +270,7 @@ function Dashboard({
             <button
               key={s}
               aria-current={page === i ? "page" : undefined}
-              onClick={() => navigate(i)}
+              onClick={() => canLeave() && navigate(i)}
             >
               {s}
             </button>
@@ -262,7 +279,7 @@ function Dashboard({
         <select
           aria-label="Current workspace"
           value={space.id}
-          onChange={(e) => pick(e.target.value)}
+          onChange={(e) => canLeave() && pick(e.target.value)}
         >
           {spaces.map((w) => (
             <option key={w.id} value={w.id}>
@@ -270,18 +287,18 @@ function Dashboard({
             </option>
           ))}
         </select>
-        <button aria-label="Sign out" onClick={logout}>
+        <button aria-label="Sign out" onClick={() => canLeave() && logout()}>
           <LogOut />
         </button>
       </header>
       <main className={draft ? "wide" : ""}>
-        {location.hostname.endsWith(".onrender.com") && <small>Temporary demo · Export workflows before leaving.</small>}
         {alert}
         {draft ? (
           <Editor
             initial={draft}
             base={base}
-            back={() => navigate(0)}
+            dirty={dirty}
+            back={() => canLeave() && navigate(0)}
             update={(w) => list([w, ...flows.filter((f) => f.id !== w.id)])}
             {...{ attempt, busy, inspect }}
           />
@@ -300,6 +317,7 @@ function Dashboard({
                       accept="application/json"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
+                        e.target.value = "";
                         if (file)
                           attempt(async () => {
                             const w = JSON.parse(await file.text());
@@ -366,6 +384,13 @@ function Dashboard({
                     </button>
                   </form>
                 )}
+                {space.name === "Northstar · Sample" ? (
+                  <section className="samplePanel row">
+                    <div className="grow"><strong>Northstar Operations</strong>
+                      <small>Sample workspace · Synthetic orders, leads, invoices and support tickets</small></div>
+                    <button onClick={() => navigate(1)}>View executions <ArrowUpRight /></button>
+                  </section>
+                ) : !flows.length && <button disabled={busy} onClick={() => attempt(samples)}>Explore sample workflows <ArrowUpRight /></button>}
                 <h2>
                   Library <small>{flows.length}</small>
                 </h2>
@@ -385,6 +410,9 @@ function Dashboard({
                         {w.cron || "On demand"}
                       </small>
                     </div>
+                    {runs.find(r=>r.workflow===w.id) && <button className="lastRun" onClick={()=>inspect(runs.find(r=>r.workflow===w.id)!.id)}>
+                      <Activity />{runs.find(r=>r.workflow===w.id)?.status.toLowerCase()}
+                    </button>}
                     <button
                       aria-label={"Versions of " + w.name}
                       onClick={() =>
@@ -426,7 +454,7 @@ function Dashboard({
                   </div>
                 ))}
                 {versions.length > 0 && (
-                  <section className="box">
+                  <section className="box" id="versions">
                     <div className="row">
                       <h3>Version history</h3>
                       <button onClick={() => history([])}>Close</button>
@@ -491,7 +519,7 @@ function Dashboard({
                   ))}
                 </div>
                 {detail && (
-                  <section className="box">
+                  <section className="box" id="inspector">
                     <div className="row">
                       <h3>
                         Run {detail.id.slice(0, 8)} · {detail.status}
@@ -513,6 +541,7 @@ function Dashboard({
                                   "POST",
                                 );
                                 if (retry) inspect(result.id);
+                                else show(await request(base + "/runs/" + detail.id));
                               })
                             }
                           >
@@ -602,10 +631,10 @@ function SettingsPanel({
   add: (d: unknown) => Promise<void>;
 }) {
   const [members, people] = useState<{ email: string; role: string }[]>([]),
-    [keys, store] = useState<{ name: string }[]>([]),
+    [keys, store] = useState<{ name: string; host: string }[]>([]),
     [oauth, provider] = useState(false);
   const { attempt, busy, alert } = usePending();
-  async function load() {
+  async function load(preferred?: string) {
     people(await request(base + "/members"));
     if (edit) store(await request(base + "/credentials"));
     if (admin) provider((await request(base + "/oauth2")).enabled);
@@ -677,7 +706,7 @@ function SettingsPanel({
             <h3>Credentials</h3>
             {keys.map((k) => (
               <div className="line row" key={k.name}>
-                <span className="grow">{k.name}</span>
+                <span className="grow">{k.name}<small>{k.host || "Signed webhook"}</small></span>
                 {admin && (
                   <button
                     aria-label={"Remove " + k.name}
