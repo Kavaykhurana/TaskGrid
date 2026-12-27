@@ -1,0 +1,117 @@
+name: taskgrid
+x-app: &app
+  image: taskgrid:local
+  build: .
+  environment: &env
+    SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/taskgrid
+    SPRING_DATASOURCE_USERNAME: taskgrid
+    SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-local-postgres}
+    SPRING_MONGODB_URI: mongodb://mongo:27017/taskgrid?serverSelectionTimeoutMS=2000
+    SPRING_DATA_REDIS_HOST: redis
+    SPRING_RABBITMQ_HOST: rabbit
+    SPRING_RABBITMQ_USERNAME: taskgrid
+    SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-local-amqp}
+    GRID_AI_KEY:
+    GRID_CREDENTIAL_HOSTS: ${GRID_CREDENTIAL_HOSTS:-api.github.com}
+    GRID_OAUTH_WORKSPACE:
+    GRID_OAUTH_TOKEN_URL:
+    GRID_OAUTH_CLIENT_ID:
+    GRID_OAUTH_CLIENT_SECRET:
+    GRID_OAUTH_HOST:
+    SPRING_MAIL_HOST:
+    SPRING_MAIL_USERNAME:
+    SPRING_MAIL_PASSWORD:
+    JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=65 -XX:ActiveProcessorCount=2
+    GRID_HTTP_HOSTS: ${GRID_HTTP_HOSTS:-api.open-meteo.com,jsonplaceholder.typicode.com,api.github.com}
+    GRID_RATE_LIMIT: ${GRID_RATE_LIMIT:-1200}
+  entrypoint: ["sh", "-ec", 'export GRID_SECRET="$$(cat /keys/grid.secret)" && exec java -jar taskgrid.jar']
+  volumes: [keys:/keys:ro]
+  stop_grace_period: 40s
+  depends_on:
+    keys: {condition: service_completed_successfully}
+    postgres: {condition: service_healthy}
+    mongo: {condition: service_healthy}
+    redis: {condition: service_healthy}
+    rabbit: {condition: service_healthy}
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+    interval: 5s
+    timeout: 4s
+    retries: 20
+    start_period: 25s
+x-check: &check
+  interval: 3s
+  timeout: 4s
+  retries: 30
+services:
+  keys:
+    image: postgres:16-alpine
+    volumes: [keys:/keys]
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        if [ ! -s /keys/grid.secret ]; then
+          head -c 48 /dev/urandom | base64 > /keys/grid.secret
+          chown 10001 /keys/grid.secret
+          chmod 400 /keys/grid.secret
+        fi
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: taskgrid
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-postgres}
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck:
+      <<: *check
+      test: ["CMD", "pg_isready", "-U", "taskgrid"]
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      <<: *check
+      test: ["CMD", "redis-cli", "ping"]
+  mongo:
+    image: mongo:7
+    volumes: [documents:/data/db]
+    healthcheck:
+      <<: *check
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+  rabbit:
+    image: rabbitmq:4-management-alpine
+    hostname: rabbit
+    environment:
+      RABBITMQ_DEFAULT_USER: taskgrid
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-local-amqp}
+    volumes: [broker:/var/lib/rabbitmq]
+    healthcheck:
+      <<: *check
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+  api:
+    <<: *app
+    environment:
+      <<: *env
+      GRID_MODE: api
+    ports: ["127.0.0.1:${API_PORT:-8080}:8080"]
+  worker:
+    <<: *app
+    environment:
+      <<: *env
+      GRID_MODE: worker
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitoring]
+    volumes: [./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro]
+    ports: ["127.0.0.1:9090:9090"]
+  grafana:
+    image: grafana/grafana:12.1.0
+    profiles: [monitoring]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-local-observer}
+    volumes: [./monitoring:/etc/grafana/provisioning:ro]
+    ports: ["127.0.0.1:3000:3000"]
+volumes:
+  pg:
+  documents:
+  broker:
+  keys:

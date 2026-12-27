@@ -1,0 +1,52 @@
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate==1' rate=100.00%
+
+    completed_tasks
+    ✓ 'count==96' count=96
+
+    http_req_failed
+    ✓ 'rate==0' rate=0.00%
+
+    queue_ms
+    ✓ 'p(95)>=0' p(95)=420.26ms
+
+    workflow_submissions
+    ✓ 'count==24' count=24
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 97      20.168862/s
+    checks_succeeded...: 100.00% 97 out of 97
+    checks_failed......: 0.00%   0 out of 97
+
+    ✓ request accepted
+    ✓ all four tasks succeeded
+
+    CUSTOM
+    completed_tasks................: 96    19.960935/s
+    queue_ms.......................: avg=194.41ms min=7.85ms   med=172.35ms max=462.97ms p(90)=402.22ms p(95)=420.26ms
+    workflow_submissions...........: 24    4.990234/s
+
+    HTTP
+    http_req_duration..............: avg=7.46ms   min=1.84ms   med=5.05ms   max=123.79ms p(90)=10.88ms  p(95)=14.53ms 
+      { expected_response:true }...: avg=7.46ms   min=1.84ms   med=5.05ms   max=123.79ms p(90)=10.88ms  p(95)=14.53ms 
+    http_req_failed................: 0.00% 0 out of 73
+    http_reqs......................: 73    15.178628/s
+
+    EXECUTION
+    iteration_duration.............: avg=689.93ms min=357.92ms med=717.69ms max=1.08s    p(90)=728.38ms p(95)=729.35ms
+    iterations.....................: 24    4.990234/s
+    vus............................: 4     min=4       max=4
+    vus_max........................: 4     min=4       max=4
+
+    NETWORK
+    data_received..................: 43 kB 8.9 kB/s
+    data_sent......................: 40 kB 8.3 kB/s
+
+
+

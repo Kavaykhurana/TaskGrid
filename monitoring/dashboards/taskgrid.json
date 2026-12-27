@@ -1,0 +1,180 @@
+{
+  "uid": "taskgrid",
+  "title": "TaskGrid delivery",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Workers reachable",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "taskgrid"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(up{job=\"taskgrid-workers\"})",
+          "legendFormat": "Workers reachable"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Consumed messages per second",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "taskgrid"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(taskgrid_consumed_total[1m]))",
+          "legendFormat": "Consumed messages per second"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Mean publish-to-consume delay",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "taskgrid"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(taskgrid_delivery_seconds_sum[1m])) / sum(rate(taskgrid_delivery_seconds_count[1m]))",
+          "legendFormat": "Mean publish-to-consume delay"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Failed tasks sent for dead lettering",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "taskgrid"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(taskgrid_dead_total[5m]))",
+          "legendFormat": "Failed tasks sent for dead lettering"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Archive write errors",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "taskgrid"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(taskgrid_archive_errors_total[5m]))",
+          "legendFormat": "Archive write errors"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Publish errors",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "taskgrid"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(taskgrid_publish_errors_total[5m]))",
+          "legendFormat": "Publish errors"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}
