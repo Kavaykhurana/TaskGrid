@@ -50,6 +50,17 @@ class GraphTest {
         assertEquals(Map.of("access_token","[redacted]"),Nodes.redact(Map.of("access_token","abc")));
     }
 
+    @Test void reflectedEscapedSecretsAndWorkerModeAreRejected() {
+        String secret="quote\"and\\slash";
+        assertTrue(Nodes.containsSecret(Map.of("safe",List.of("prefix"+secret)),secret));
+        assertTrue(Nodes.containsSecret(Map.of(secret,"value"),secret));
+        assertFalse(Nodes.containsSecret(Map.of("safe","ordinary"),secret));
+        var triggers=new Triggers(null,null,null,mock(org.springframework.jdbc.core.JdbcTemplate.class),json);
+        triggers.mode="worker";
+        triggers.tick();
+        verifyNoInteractions(triggers.db);
+    }
+
     @Test void transformsAndNestedLookup() throws Exception {
         var nodes=new Nodes(json,null,null,null,List.of());
         var id=UUID.randomUUID();

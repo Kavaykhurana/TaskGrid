@@ -155,10 +155,17 @@ public class Nodes {
                 var bytes=response.getEntity().getContent().readNBytes(65537);
                 if (bytes.length>65536) throw new java.io.IOException("Response too large");
                 Object body=json.readValue(bytes,Object.class);
-                if (token!=null && json.writeValueAsString(body).contains(token)) throw new java.io.IOException("Reflected credential");
+                if (token!=null && containsSecret(body, token)) throw new java.io.IOException("Reflected credential");
                 return redact(body);
             });
         }
+    }
+
+    static boolean containsSecret(Object value, String token) {
+        if (value instanceof Map<?,?> map)
+            return map.entrySet().stream().anyMatch(e -> e.getKey().toString().contains(token) || containsSecret(e.getValue(), token));
+        if (value instanceof List<?> list) return list.stream().anyMatch(v -> containsSecret(v, token));
+        return value != null && value.toString().contains(token);
     }
 
     static Object redact(Object value) {

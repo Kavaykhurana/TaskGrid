@@ -109,11 +109,14 @@ class Flows {
     }
     @GetMapping("/events")
     SseEmitter events(@PathVariable UUID w){
-        access.require(w,"VIEWER");
+        UUID actor=access.require(w,"VIEWER");
         var emitter=new SseEmitter(30000L);
         var thread=Thread.startVirtualThread(()->{
             try{
-                for(int i=0;i<14;i++){ emitter.send(recent(w)); Thread.sleep(2000); }
+                for(int i=0;i<14;i++){
+                    access.require(w,"VIEWER",actor);
+                    emitter.send(recent(w)); Thread.sleep(2000);
+                }
                 emitter.complete();
             }catch(Exception e){emitter.completeWithError(e);}
         });
@@ -137,6 +140,7 @@ class Flows {
 @RestController @RequiredArgsConstructor
 class Triggers {
     @org.springframework.beans.factory.annotation.Value("${GRID_ACTIVE_RUNS:32}") int quota;
+    @org.springframework.beans.factory.annotation.Value("${GRID_MODE:all}") String mode;
     final Workflows store;
     final Access access;
     final Engine engine;
@@ -152,7 +156,7 @@ class Triggers {
     }
     @Scheduled(fixedDelay=1000) @Transactional
     void tick(){
-        if("worker".equals(System.getenv("GRID_MODE")))return;
+        if("worker".equals(mode))return;
         for(var row:db.queryForList("select * from workflows where not deleted and next_at<=now() and (select count(*) from runs where workspace=workflows.workspace and status in ('RUNNING','QUEUED'))<? order by next_at limit 1 for update skip locked",quota)){
             UUID id=(UUID)row.get("id"),w=(UUID)row.get("workspace");
             db.update("update workflows set next_at=? where id=?",java.sql.Timestamp.from(Flows.next((String)row.get("cron"))),id);

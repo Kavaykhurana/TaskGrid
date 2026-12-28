@@ -269,6 +269,7 @@ function Dashboard({
           {sections.map((s, i) => (
             <button
               key={s}
+              disabled={busy}
               aria-current={page === i ? "page" : undefined}
               onClick={() => canLeave() && navigate(i)}
             >
@@ -277,6 +278,7 @@ function Dashboard({
           ))}
         </nav>
         <select
+          disabled={busy}
           aria-label="Current workspace"
           value={space.id}
           onChange={(e) => canLeave() && pick(e.target.value)}
@@ -287,7 +289,7 @@ function Dashboard({
             </option>
           ))}
         </select>
-        <button aria-label="Sign out" onClick={() => canLeave() && logout()}>
+        <button disabled={busy} aria-label="Sign out" onClick={() => canLeave() && logout()}>
           <LogOut />
         </button>
       </header>
@@ -313,6 +315,7 @@ function Dashboard({
                     Import
                     <input
                       className="file"
+                      disabled={busy}
                       type="file"
                       accept="application/json"
                       onChange={(e) => {
@@ -332,6 +335,7 @@ function Dashboard({
                   </label>
                   <button
                     className="primary"
+                    disabled={busy}
                     onClick={() =>
                       open({
                         name: "Untitled workflow",

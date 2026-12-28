@@ -1,0 +1,22 @@
+const {chromium,expect}=require(process.cwd()+'/frontend/node_modules/@playwright/test');
+const fs=require('node:fs');
+(async()=>{
+ const state=JSON.parse(fs.readFileSync('/tmp/taskgrid-audit-state.json','utf8'));
+ const browser=await chromium.launch(process.env.LOCAL_CHROME?{channel:'chrome'}:{});
+ const page=await browser.newPage();
+ await page.goto('http://localhost:18085');
+ await page.getByRole('button',{name:'Already registered? Sign in'}).click();
+ await page.getByLabel('Email',{exact:true}).fill(state.email);
+ await page.getByLabel('Password',{exact:true}).fill('AuditPassword123!');
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await page.getByRole('button',{name:'Workspace',exact:true}).click();
+ await page.getByRole('button',{name:'Import OAuth token'}).waitFor();
+ page.once('dialog',d=>d.accept('browser-provider'));
+ await page.getByRole('button',{name:'Import OAuth token'}).click();
+ await expect(page.getByLabel('Remove browser-provider',{exact:true})).toBeVisible();
+ page.once('dialog',d=>d.accept());
+ await page.getByLabel('Remove browser-provider',{exact:true}).click();
+ await expect(page.getByLabel('Remove browser-provider',{exact:true})).toHaveCount(0);
+ console.log('PASS enabled OAuth import button through HTTPS token exchange, storage and removal');
+ await browser.close();
+})().catch(e=>{console.error(e);process.exit(1)});

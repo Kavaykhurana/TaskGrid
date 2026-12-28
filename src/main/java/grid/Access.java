@@ -53,7 +53,10 @@ public class Access {
     }
 
     public UUID require(UUID workspace, String role) {
-        UUID user = user();
+        return require(workspace, role, user());
+    }
+
+    UUID require(UUID workspace, String role, UUID user) {
         var roles = db.queryForList("select role from memberships where workspace=? and account=?", String.class, workspace, user);
         if (!ROLES.contains(role) || roles.isEmpty() || ROLES.indexOf(roles.getFirst()) < ROLES.indexOf(role))
             throw new ResponseStatusException(FORBIDDEN);

@@ -1,0 +1,29 @@
+services:
+  fixture:
+    image: python:3.13-alpine
+    command: [python, /fixtures/providers.py]
+    volumes: [./test-support:/fixtures:ro]
+  api:
+    environment: &providers
+      GRID_AI_KEY: audit-fixture-key
+      SPRING_AI_OPENAI_BASE_URL: http://fixture:8080
+      SPRING_MAIL_HOST: fixture
+      SPRING_MAIL_PORT: 1025
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: 'false'
+      GRID_RATE_LIMIT: ${AUDIT_RATE_LIMIT:-1200}
+      GRID_OAUTH_WORKSPACE: ${AUDIT_WORKSPACE:-}
+      GRID_OAUTH_TOKEN_URL: https://fixture:8443/oauth/token
+      GRID_OAUTH_CLIENT_ID: audit-client
+      GRID_OAUTH_CLIENT_SECRET: audit-client-secret
+      GRID_OAUTH_HOST: api.github.com
+      JAVA_TOOL_OPTIONS: -Xmx256m -Xss512k -XX:ActiveProcessorCount=2 -Djavax.net.ssl.trustStore=/fixtures/certs/truststore.p12 -Djavax.net.ssl.trustStorePassword=auditpass
+    volumes:
+      - ./test-support:/fixtures:ro
+  worker:
+    environment: *providers
+    volumes:
+      - ./test-support:/fixtures:ro
+  prometheus:
+    ports: !override ["127.0.0.1:19095:9090"]
+  grafana:
+    ports: !override ["127.0.0.1:13005:3000"]

@@ -74,16 +74,27 @@ export function validate(d: Definition) {
     !Array.isArray(d.edges) ||
     !d.nodes.every(
       (n) =>
+        n != null &&
         typeof n.id === "string" &&
+        /^[A-Za-z0-9_-]{1,80}$/.test(n.id) &&
         Object.hasOwn(kinds, n.type) &&
         n.config &&
-        typeof n.config === "object",
+        typeof n.config === "object" &&
+        !Array.isArray(n.config) &&
+        (n.x == null || Number.isFinite(n.x)) &&
+        (n.y == null || Number.isFinite(n.y)),
     ) ||
     !d.edges.every(
-      (e) => typeof e.source === "string" && typeof e.target === "string",
+      (e) => e != null && typeof e.source === "string" && typeof e.target === "string" &&
+        (e.branch == null || typeof e.branch === "boolean"),
     )
   )
     throw Error("Expected a TaskGrid workflow with supported nodes and edges.");
+  const ids = new Set(d.nodes.map(n => n.id));
+  if (ids.size !== d.nodes.length || d.edges.some(e =>
+    !ids.has(e.source) || !ids.has(e.target) || e.source === e.target ||
+    (e.branch != null && d.nodes.find(n => n.id === e.source)?.type !== "CONDITION")
+  )) throw Error("Workflow nodes and edges must have unique, valid connections.");
   return d;
 }
 function Step({ id, data, selected }: NodeProps<Block>) {
@@ -236,7 +247,7 @@ export default function Editor({
   return (
     <>
       <div className="row editorbar">
-        <button aria-label="Back to workflows" onClick={back}>
+        <button disabled={busy} aria-label="Back to workflows" onClick={back}>
           <ArrowLeft />
         </button>
         <input
@@ -401,6 +412,7 @@ export default function Editor({
                 <label>
                   Connect from
                   <select
+                    aria-label="Connect from"
                     value={from}
                     onChange={(e) => {
                       setFrom("");

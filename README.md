@@ -89,3 +89,5 @@ Flyway initializes the database. The alternative render-managed.yaml provisions 
 Render uses GRID_MODE=all, a four-thread executor and PostgreSQL. The free web service can sleep, delaying scheduled runs until it wakes. Polling keeps Neon active while the app runs and consumes free compute hours. For independent workers, RabbitMQ, Redis and MongoDB, use the distributed Compose configuration. Keep worker ports internal.
 
 Live SMTP, OAuth and AI providers require separate credentials. Review egress, backups, retention, public registration and metrics access before production use.
+
+The [deep functional audit](docs/deep-testing.md) records the expanded browser, backend, provider and failure checks. Repeat isolated fault and provider tests using [test-support](test-support/README.md).

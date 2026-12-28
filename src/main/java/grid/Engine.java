@@ -80,7 +80,7 @@ public class Engine {
 
     public Map<String,Object> detail(UUID workspace,UUID run) {
         var rows=db.queryForList("select id,status from runs where id=? and workspace=?",run,workspace);
-        if (rows.isEmpty()) throw new IllegalArgumentException("Unknown run");
+        if (rows.isEmpty()) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND);
         var tasks=db.queryForList("""
             select node as id,status,output,error,attempts,
               case when started_at>=ready_at then extract(epoch from started_at-ready_at)*1000 end as "queueMs"
