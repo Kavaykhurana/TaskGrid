@@ -218,7 +218,14 @@ test('canvas drag-and-drop, node movement, zoom, fit and interaction toggle',asy
   await page.getByRole('button',{name:'New workflow',exact:true}).click()
   const canvas=page.locator('.canvas')
   const box=await canvas.boundingBox()
-  for(const [kind,x] of [['WEBHOOK',120],['TRANSFORM',440]] as const){
+  for(const [kind,x] of [['WEBHOOK',120],['TRANSFORM',box!.width-195]] as const){
+    if(kind==='TRANSFORM'){
+      // Adding the first node recenters the viewport before the next drop.
+      await expect.poll(async()=>{
+        const first=await page.locator('.step').boundingBox()
+        return first && Math.abs(first.x+first.width/2-box!.x-box!.width/2)<2
+      }).toBe(true)
+    }
     const data=await page.evaluateHandle(()=>new DataTransfer())
     await data.evaluate((d,k)=>d.setData('application/taskgrid',k),kind)
     await canvas.dispatchEvent('drop',{dataTransfer:data,clientX:box!.x+x,clientY:box!.y+170})
