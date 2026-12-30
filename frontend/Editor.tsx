@@ -28,7 +28,10 @@ import {
   Trash2,
   Save,
   ArrowLeft,
+  Workflow as FlowIcon,
+  MousePointer2,
 } from "lucide-react";
+import "./editor.css";
 import { request, type Workflow, type Definition } from "./api";
 const kinds = {
   WEBHOOK: ["Receive input", Webhook, {}],
@@ -150,6 +153,7 @@ export default function Editor({
     initial.definition.nodes.map(({ id, type, x, y, config }, i) => ({
       id,
       type: "block",
+      selected: i === 0,
       position: { x: x ?? i * 255, y: y ?? 100 },
       data: { kind: type as Kind, config },
     })),
@@ -166,7 +170,7 @@ export default function Editor({
   const [canvas, setCanvas] = useState<ReactFlowInstance<Block, Edge>>();
   const [selected, select] = useState(nodes[0]?.id);
   const [input, setInput] = useState("{}");
-  const [from, setFrom] = useState("");
+
 
   const node = nodes.find((n) => n.id === selected);
   const definition = {
@@ -199,28 +203,36 @@ export default function Editor({
     window.addEventListener("beforeunload",warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [changed, dirty]);
-  function add(
-    kind: Kind,
-    position = {
-      x: (nodes.at(-1)?.position.x ?? -205) + 255,
-      y: nodes.at(-1)?.position.y ?? 150,
-    },
-  ) {
+  function add(kind: Kind, drop?: { x: number; y: number }) {
     if (!Object.hasOwn(kinds, kind)) return;
+    const origin = nodes[0]?.position ?? { x: 50, y: 150 };
+    const columns = window.innerWidth < 600 ? 2 : 3;
+    let slot = 0;
+    let position: { x: number; y: number };
+    do {
+      position = drop
+        ? { x: drop.x, y: drop.y + slot * 130 }
+        : { x: origin.x + (slot % columns) * 255, y: origin.y + Math.floor(slot / columns) * 130 };
+      slot++;
+    } while (nodes.some(n =>
+      Math.abs(n.position.x - position.x) < (n.measured?.width ?? 184) + 32 &&
+      Math.abs(n.position.y - position.y) < (n.measured?.height ?? 80) + 24
+    ));
     let i = nodes.length + 1;
     while (nodes.some((n) => n.id === "n" + i)) i++;
     const id = "n" + i;
     setNodes((ns) => [
-      ...ns,
+      ...ns.map(n => n.selected ? { ...n, selected: false } : n),
       {
         id,
         type: "block",
+        selected: true,
         position,
         data: { kind, config: { ...kinds[kind][2] } },
       },
     ]);
     select(id);
-    setTimeout(() => canvas?.fitView({ duration: 200, maxZoom: 1 }), 50);
+    void canvas?.fitView({ maxZoom: 1 });
   }
   async function save() {
     if (!flow.name.trim()) throw Error("Name your workflow first.");
@@ -251,13 +263,13 @@ export default function Editor({
           <ArrowLeft />
         </button>
         <input
-          maxLength={120}
+          disabled={busy} maxLength={120}
           aria-label="Workflow name"
           value={flow.name}
           onChange={(e) => setFlow({ ...flow, name: e.target.value })}
         />
-        <small>
-          {saved === fingerprint ? "Saved · " : ""}
+        <small role="status" className={changed ? "pending" : ""}>
+          {changed ? (flow.id ? "Unsaved · " : "") : "Saved · "}
           {flow.version != null ? "v" + flow.version : "Draft"}
         </small>
         <a
@@ -287,7 +299,12 @@ export default function Editor({
           className="primary"
           onClick={() =>
             attempt(async () => {
-              const body = JSON.parse(input);
+              let body;
+              try {
+                body = JSON.parse(input);
+              } catch {
+                throw Error("Run input must be valid JSON. Use {} for an empty input.");
+              }
               const w = saved === fingerprint ? flow : await save();
               inspect(
                 (
@@ -305,7 +322,8 @@ export default function Editor({
           {changed ? "Save & run" : "Run"}
         </button>
       </div>
-      <div className="palette row">
+      <div inert={busy} className="palette row" role="group" aria-label="Add a step">
+        <strong>Add a step</strong>
         {(Object.keys(kinds) as Kind[]).map((k) => {
           const [name, Icon] = kinds[k];
           return (
@@ -323,7 +341,7 @@ export default function Editor({
           );
         })}
       </div>
-      <div className="editor">
+      <div inert={busy} className="editor">
         <div
           className="canvas"
           onDragOver={(e) => e.preventDefault()}
@@ -335,16 +353,31 @@ export default function Editor({
             );
           }}
         >
+          {nodes.length ? (
+            <div className="graph-info"><FlowIcon size={16} />{nodes.length} {nodes.length === 1 ? "step" : "steps"} · {edges.length} {edges.length === 1 ? "connection" : "connections"}</div>
+          ) : (
+            <div className="canvas-empty">
+              <MousePointer2 size={28} />
+              <h3>Start with a step</h3>
+              <p>Choose a step above or drag one here.</p>
+            </div>
+          )}
           <ReactFlow
             nodes={nodes}
             edges={edges}
             nodeTypes={nodeTypes}
             onInit={setCanvas}
             onNodeClick={(_, n) => select(n.id)}
+            onPaneClick={() => select("")}
+            onNodesChange={(changes) => {
+              for (const change of changes) {
+                if (change.type === "select" && change.selected) select(change.id);
+              }
+              onNodesChange(changes);
+            }}
             onNodesDelete={(deleted) => {
               if (deleted.some(n=>n.id===selected)) select("");
             }}
-            onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             isValidConnection={(c) => c.source !== c.target && !edges.some(e=>e.source===c.source && e.target===c.target)}
             onConnect={(c) =>
@@ -365,7 +398,8 @@ export default function Editor({
           </ReactFlow>
         </div>
         <aside key={selected}>
-          {!node && <p>Select a step to configure it, or add one from the toolbar.</p>}
+          <div className="inspector-title">Step settings</div>
+          {!node && <p>Select a step to edit its settings and connections.</p>}
           {node && (
             <>
               <div className="row">
@@ -413,9 +447,8 @@ export default function Editor({
                   Connect from
                   <select
                     aria-label="Connect from"
-                    value={from}
+                    value=""
                     onChange={(e) => {
-                      setFrom("");
                       const [source, handle] = JSON.parse(e.target.value);
                       setEdges((es) =>
                         addEdge(
@@ -462,9 +495,9 @@ export default function Editor({
                     Disconnect {e.source} {e.sourceHandle}
                   </button>
                 ))}
-              <hr />
             </>
           )}
+          <hr />
           <h3>Execution</h3>
           <label>
             Schedule · UTC

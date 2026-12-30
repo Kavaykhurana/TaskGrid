@@ -1,0 +1,112 @@
+.editorbar input {
+  font-size: 17px;
+  letter-spacing: -.02em;
+}
+.editorbar small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.editorbar small::before {
+  content: "";
+  background: #438121;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.editorbar .pending::before { background: #bc7426; }
+.row.palette {
+  background: #f5f7f4;
+  border: 1px solid var(--fog);
+  border-radius: 16px;
+  padding: 10px;
+}
+.palette strong, .inspector-title {
+  color: #51614a;
+  font-size: 12px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.palette strong { margin: 0 6px; }
+.palette button {
+  background: white;
+  border: 1px solid #dae2d7;
+  cursor: grab;
+}
+.palette button:hover { background: var(--mist); }
+.palette button svg { color: #3e7524; }
+.editor .canvas {
+  position: relative;
+  background: #f7f9f6;
+}
+.canvas-empty, .graph-info {
+  position: absolute;
+  pointer-events: none;
+  z-index: 4;
+}
+.canvas-empty {
+  text-align: center;
+  top: 46%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 85%;
+}
+.canvas-empty h3 { font: 400 30px/1.3 Georgia, serif; margin: 8px 0; }
+.canvas-empty svg { color: #437025; }
+.graph-info {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  left: 12px;
+  top: 12px;
+  background: #ffffffed;
+  border-radius: 20px;
+  border: 1px solid var(--fog);
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.editor .step {
+  border-radius: 15px;
+  padding: 16px 12px;
+  box-shadow: 0 3px 10px #1633000d;
+}
+.editor .step > svg {
+  background: var(--mist);
+  border-radius: 10px;
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+}
+.editor .step.chosen {
+  background: white;
+  outline-color: #356a18;
+  box-shadow: 0 0 0 6px #9fe87055;
+}
+.editor .step.chosen > svg { background: var(--lime); color: var(--ink); }
+.step > div:nth-child(3) { min-width: 0; }
+.step small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step:has(.source span) small { max-width: 64px; }
+.editor .react-flow__controls { border-radius: 12px; overflow: hidden; }
+.editor .react-flow__controls-button { width: 32px; height: 32px; border-radius: 0; }
+.editor .react-flow__controls-button:focus-visible { outline-offset: -3px; }
+.editor aside { background: white; }
+.inspector-title { margin-bottom: 10px; }
+.editor aside h3 { flex: 1; min-width: 0; }
+.editor aside button[aria-label="Remove node"] { padding: 9px; color: #913b26; background: #fff3ee; }
+.editor aside button[aria-label="Remove node"]:hover { background: #fbe1d1; }
+.editor aside textarea { font: 14px/1.5 ui-monospace, monospace; resize: vertical; }
+@media (max-width: 940px) {
+  .editor aside { height: auto; border-left: none; border-top: 1px solid var(--fog); }
+  .editor .canvas { height: 46dvh; }
+}
+@media (max-width: 680px) {
+  .row.editorbar { display: grid; grid-template-columns: auto 1fr auto; }
+  .editorbar input { width: 100%; grid-column: 2 / -1; }
+  .editorbar small { grid-column: 1 / -1; }
+  .editorbar button, .editorbar .button { font-size: 13px; }
+  .row.palette { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; padding: 7px; }
+  .palette strong { display: none; }
+  .palette button { padding: 8px; justify-content: flex-start; gap: 6px; font-size: 12px; white-space: normal; text-align: left; }
+  .editor aside :is(input,textarea,select) { font-size: 16px; }
+}

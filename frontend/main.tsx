@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Workflow as Icon,
+  Workflow as Icon, Search, Check, X, Clock, Ban,
   ArrowUpRight,
   Plus,
   Upload,
@@ -18,6 +18,8 @@ import {
 import "@fontsource-variable/inter";
 import "@xyflow/react/dist/style.css";
 import "./style.css";
+import "./overview.css";
+import AuthVisual from "./AuthVisual";
 import {
   request,
   renew,
@@ -72,7 +74,7 @@ function App() {
     [active, pick] = useState(""),
     [register, toggle] = useState(true),
     [ready, init] = useState(false);
-  const { attempt, busy, alert } = usePending();
+  const { attempt, busy, alert, fail } = usePending();
   async function load(preferred?: string) {
     const data = await request("/workspaces");
     set(data);
@@ -97,15 +99,9 @@ function App() {
           <h1>
             Make work
             <br />
-            flow<span>.</span>
+            <em>flow<span>.</span></em>
           </h1>
-          <div className="diagram">
-            <Icon />
-            <i />
-            <Layers />
-            <i />
-            <Activity />
-          </div>
+          <AuthVisual />
           <p>
             Build workflows visually. Follow every step from trigger to result.
           </p>
@@ -148,7 +144,7 @@ function App() {
             {register ? "Create account" : "Sign in"}
             <ArrowUpRight />
           </button>
-          <button type="button" onClick={() => toggle(!register)}>
+          <button type="button" disabled={busy} onClick={() => { fail(""); toggle(!register); }}>
             {register ? "Already registered? Sign in" : "Create an account"}
           </button>
           {alert}
@@ -209,8 +205,9 @@ function Dashboard({
   const [loading, setLoading] = useState(true);
   const { attempt, busy, fail, alert } = usePending();
   async function reload() {
-    list(await request(base + "/workflows"));
-    stream(await request(base + "/runs"));
+    const [library, recent] = await Promise.all([request(base + "/workflows"), request(base + "/runs")]);
+    list(library);
+    stream(recent);
     setLoading(false);
   }
   useEffect(() => {
@@ -224,6 +221,7 @@ function Dashboard({
   function navigate(n: number) {
     dirty.current = false;
     go(n);
+    search(""); filter("");
     open(undefined);
     show(undefined);
     history([]);
@@ -260,6 +258,11 @@ function Dashboard({
       clearTimeout(timer);
     };
   }, [detail?.id]);
+  const [query, search] = useState("");
+  const [status, filter] = useState("");
+  const matches = flows.filter(w => w.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const completed = runs.filter(r=>r.status==="SUCCEEDED" || r.status==="FAILED");
+  const visibleRuns = runs.filter(r => !status || r.status === status);
   const names = new Map(flows.map((w) => [w.id, w.name]));
   return (
     <>
@@ -273,7 +276,7 @@ function Dashboard({
               aria-current={page === i ? "page" : undefined}
               onClick={() => canLeave() && navigate(i)}
             >
-              {s}
+              {[<Icon />, <Activity />, <Settings />][i]} {s}
             </button>
           ))}
         </nav>
@@ -349,7 +352,7 @@ function Dashboard({
                 </>
               )}
               {page === 1 && (
-                <button onClick={() => attempt(reload)}>
+                <button disabled={busy} title="Refresh runs" onClick={() => attempt(reload)}>
                   <Activity />
                   {live ? "Live" : "Refresh"}
                 </button>
@@ -380,7 +383,7 @@ function Dashboard({
                     <input
                       name="prompt"
                       aria-label="Describe workflow"
-                      placeholder="Describe a workflow to generate a draft"
+                      placeholder="Describe your workflow"
                       required
                     />
                     <button disabled={busy}>
@@ -392,19 +395,35 @@ function Dashboard({
                   <section className="samplePanel row">
                     <div className="grow"><strong>Northstar Operations</strong>
                       <small>Sample workspace · Synthetic orders, leads, invoices and support tickets</small></div>
-                    <button onClick={() => navigate(1)}>View executions <ArrowUpRight /></button>
+                    <button disabled={busy} onClick={() => navigate(1)}>View executions <ArrowUpRight /></button>
                   </section>
                 ) : !flows.length && <button disabled={busy} onClick={() => attempt(samples)}>Explore sample workflows <ArrowUpRight /></button>}
-                <h2>
-                  Library <small>{flows.length}</small>
-                </h2>
+                {runs.length > 0 && <section className="pulse" aria-label="Recent activity">
+                  <div><small>Recent executions</small><strong>{runs.length}</strong></div>
+                  <div><small>Success rate</small><strong title="Of succeeded and failed runs">{completed.length ? Math.round(100*completed.filter(r=>r.status==="SUCCEEDED").length/completed.length)+"%" : "—"}</strong></div>
+                  <div className="timeline"><small>Latest activity · newest on right</small>
+                    <div>{runs.slice(0,20).reverse().map(r=>
+                      <button type="button" key={r.id} disabled={busy} data-state={r.status}
+                        aria-label={"Inspect "+r.id.slice(0,8)+" · "+r.status+" · "+(names.get(r.workflow)||"Archived workflow")}
+                        title={[(names.get(r.workflow)||"Archived workflow"),r.status,new Date(r.createdAt).toLocaleString()].join(" · ")}
+                        onClick={()=>inspect(r.id)}>
+                        {r.status==="SUCCEEDED" ? <Check /> : r.status==="FAILED" ? <X /> : r.status==="CANCELLED" ? <Ban /> : <Clock />}
+                      </button>)}
+                    </div>
+                  </div>
+                </section>}
+                <div className="browse">
+                  <h2>Library <small>{matches.length}</small></h2>
+                  {!!flows.length && <label><Search size={16} /><input type="search" aria-label="Search workflows" placeholder="Search workflows" value={query} onChange={e=>search(e.target.value)} /></label>}
+                </div>
+                {!!flows.length && !matches.length && <p>No matching workflows. <button onClick={()=>search("")}>Clear search</button></p>}
                 {!flows.length && (
                   <p>
                     No workflows yet.{" "}
                     {edit && "Start from a template or build your own."}
                   </p>
                 )}
-                {flows.map((w) => (
+                {matches.map((w) => (
                   <div key={w.id} className="line row">
                     <Icon />
                     <div className="grow">
@@ -414,11 +433,11 @@ function Dashboard({
                         {w.cron || "On demand"}
                       </small>
                     </div>
-                    {runs.find(r=>r.workflow===w.id) && <button className="lastRun" onClick={()=>inspect(runs.find(r=>r.workflow===w.id)!.id)}>
+                    {runs.find(r=>r.workflow===w.id) && <button disabled={busy} className="lastRun" onClick={()=>inspect(runs.find(r=>r.workflow===w.id)!.id)}>
                       <Activity />{runs.find(r=>r.workflow===w.id)?.status.toLowerCase()}
                     </button>}
                     <button
-                      aria-label={"Versions of " + w.name}
+                      disabled={busy} title="Version history" aria-label={"Versions of " + w.name}
                       onClick={() =>
                         attempt(async () =>
                           history(
@@ -434,7 +453,7 @@ function Dashboard({
                     {edit && (
                       <>
                         <button
-                          aria-label={"Delete " + w.name}
+                          disabled={busy} title="Delete workflow" aria-label={"Delete " + w.name}
                           onClick={() =>
                             confirm("Delete " + w.name + "?") &&
                             attempt(async () => {
@@ -449,7 +468,7 @@ function Dashboard({
                         >
                           <Trash2 />
                         </button>
-                        <button onClick={() => open(w)}>
+                        <button disabled={busy} onClick={() => open(w)}>
                           Edit
                           <ChevronRight />
                         </button>
@@ -471,7 +490,7 @@ function Dashboard({
                         <pre>{JSON.stringify(v.definition, null, 2)}</pre>
                         {edit && (
                           <button
-                            onClick={() =>
+                            disabled={busy} onClick={() =>
                               open({
                                 name: v.name,
                                 definition: v.definition,
@@ -493,7 +512,7 @@ function Dashboard({
                       {templates.map((t) => (
                         <button
                           key={t.name}
-                          className="template"
+                          className="template" disabled={busy}
                           onClick={() => open(t)}
                         >
                           <div className="row">
@@ -552,12 +571,12 @@ function Dashboard({
                             {detail.status === "FAILED" ? "Retry" : "Cancel"}
                           </button>
                         )}
-                      <button onClick={() => navigate(1)}>Close</button>
+                      <button disabled={busy} onClick={() => navigate(1)}>Close</button>
                     </div>
                     {detail.tasks?.map((t) => (
                       <details key={t.id} open>
                         <summary>
-                          {t.id} · {t.status} · {t.attempts} attempts
+                          {t.id} · {t.status} · {t.attempts} {t.attempts===1 ? "attempt" : "attempts"}
                         </summary>
                         <pre>
                           {t.error || JSON.stringify(t.output, null, 2)}
@@ -587,13 +606,18 @@ function Dashboard({
                     <p>{answer}</p>
                   </section>
                 )}
-                <h2>Recent runs</h2>
+                <div className="browse"><h2>Recent runs</h2>
+                  <select aria-label="Filter runs by status" value={status} onChange={e=>filter(e.target.value)}>
+                    <option value="">All statuses</option>
+                    {["SUCCEEDED","FAILED","QUEUED","RUNNING","CANCELLED"].map(s=><option value={s} key={s}>{s[0]+s.slice(1).toLowerCase()}</option>)}
+                  </select></div>
+                {!!runs.length && !visibleRuns.length && <p>No runs match this status.</p>}
                 {!runs.length && (
                   <p>Run a workflow to inspect its results here.</p>
                 )}
-                {runs.map((r) => (
+                {visibleRuns.map((r) => (
                   <button
-                    key={r.id}
+                    key={r.id} disabled={busy}
                     className="line row"
                     onClick={() => inspect(r.id)}
                   >
@@ -638,10 +662,15 @@ function SettingsPanel({
     [keys, store] = useState<{ name: string; host: string }[]>([]),
     [oauth, provider] = useState(false);
   const { attempt, busy, alert } = usePending();
-  async function load(preferred?: string) {
-    people(await request(base + "/members"));
-    if (edit) store(await request(base + "/credentials"));
-    if (admin) provider((await request(base + "/oauth2")).enabled);
+  async function load() {
+    const [team, credentials, oauth] = await Promise.all([
+      request(base + "/members"),
+      edit ? request(base + "/credentials") : [],
+      admin ? request(base + "/oauth2") : null,
+    ]);
+    people(team);
+    store(credentials);
+    provider(!!oauth?.enabled);
   }
   useEffect(() => {
     attempt(load);
@@ -669,7 +698,7 @@ function SettingsPanel({
               </small>
               {admin && (
                 <button
-                  aria-label={"Remove " + m.email}
+                  disabled={busy} aria-label={"Remove " + m.email}
                   onClick={() =>
                     remove("/members/" + encodeURIComponent(m.email))
                   }
@@ -713,7 +742,7 @@ function SettingsPanel({
                 <span className="grow">{k.name}<small>{k.host || "Signed webhook"}</small></span>
                 {admin && (
                   <button
-                    aria-label={"Remove " + k.name}
+                    disabled={busy} aria-label={"Remove " + k.name}
                     onClick={() =>
                       remove("/credentials/" + encodeURIComponent(k.name))
                     }
@@ -764,7 +793,7 @@ function SettingsPanel({
                 <button disabled={busy}>Store secret</button>
                 {oauth && (
                   <button
-                    type="button"
+                    type="button" disabled={busy}
                     onClick={() => {
                       const name = prompt("Credential name");
                       if (name)

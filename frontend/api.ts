@@ -71,12 +71,7 @@ async function authorized(
 ) {
   const response = await send(path, method, body, signal);
   if (response.status === 401 && !path.startsWith("/auth/")) {
-    try {
-      await renew();
-    } catch {
-      window.dispatchEvent(new Event("expired"));
-      throw Error("Sign in again.");
-    }
+    await renew();
     return send(path, method, body, signal);
   }
   return response;
@@ -89,6 +84,10 @@ export async function request(path: string, method = "GET", body?: unknown) {
     value = JSON.parse(raw);
   } catch {
     value = null;
+  }
+  if (path === "/auth/refresh" && [401, 403].includes(r.status)) {
+    window.dispatchEvent(new Event("expired"));
+    throw Error("Sign in again.");
   }
   if (r.status === 409 && path.startsWith("/workspaces/") && path.includes("/workflows/"))
     throw Error("This workflow changed elsewhere. Export your edits before reopening it.");

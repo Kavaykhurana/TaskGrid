@@ -1,0 +1,29 @@
+.browse,.pulse,.browse label,.timeline>div{display:flex;align-items:center;gap:12px}
+.browse{justify-content:space-between;flex-wrap:wrap;margin:32px 0 12px}
+.browse h2{margin:0}
+.browse label{border:1px solid #d8ddd9;border-radius:24px;color:#626963;padding:0 14px;gap:6px;margin:0;max-width:100%}
+.browse label:focus-within{outline:2px solid #56704b}
+.browse input[type=search]{border:none;outline:none;box-shadow:none;background:none;width:172px;min-width:0;padding:10px 2px;margin:0;font-size:14px}
+.browse select{width:auto;max-width:100%}
+.pulse{margin:18px 0;gap:clamp(16px,5vw,80px);padding:20px 24px;border:1px solid #dfe3df;border-radius:20px;flex-wrap:wrap;background:#fafbfa}
+.pulse small{display:block;color:#57635d;margin:0 0 6px;font-size:13px}
+.pulse strong{font:400 32px/1 Georgia,serif;letter-spacing:-1px}
+.timeline{flex:1 1 300px;min-width:0}
+.timeline>div{gap:3px}
+.timeline button{flex:1;min-width:0;padding:0;height:32px;min-height:0;border:0;border-radius:5px;background:#9ca3af}
+.timeline [data-state=SUCCEEDED]{background:#438061}
+.timeline [data-state=FAILED]{background:#c44a37}
+.timeline [data-state=RUNNING],.timeline [data-state=QUEUED]{background:#ce8b27}
+.timeline button:hover{filter:brightness(.78);transform:translateY(-2px)}
+@media(max-width:540px){.pulse{padding:14px;justify-content:space-between}.browse label{width:100%}.browse input[type=search]{flex:1}}
+.timeline button{color:white;overflow:hidden;min-height:36px}
+.timeline button svg{width:min(16px,88%);height:auto}
+.timeline [data-state=RUNNING],.timeline [data-state=QUEUED]{background:#a5620b}
+.timeline [data-state=CANCELLED]{background:#676e79}
+@media(max-width:680px){
+  .samplePanel.row{display:grid;gap:14px}
+  .samplePanel button{justify-self:start}
+  .timeline>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(8%,1fr))}
+  .timeline button{width:100%}
+  .ai input::placeholder{font-size:14px}
+}
