@@ -247,7 +247,10 @@ function Dashboard({
         show(data);
         if (["QUEUED", "RUNNING"].includes(data.status))
           timer = window.setTimeout(pull, 1200);
-        else stream(await request(base + "/runs"));
+        else {
+          const recent = await request(base + "/runs");
+          if (!stop) stream(recent);
+        }
       } catch (e) {
         if (!stop) {show(undefined); fail((e as Error).message);}
       }
@@ -262,7 +265,11 @@ function Dashboard({
   const [status, filter] = useState("");
   const matches = flows.filter(w => w.name.toLowerCase().includes(query.trim().toLowerCase()));
   const completed = runs.filter(r=>r.status==="SUCCEEDED" || r.status==="FAILED");
-  const visibleRuns = runs.filter(r => !status || r.status === status);
+  // A detail response can reach the browser before the stream reports completion.
+  const recentRuns = detail && ["SUCCEEDED","FAILED","CANCELLED"].includes(detail.status)
+    ? runs.map(r => r.id === detail.id ? detail : r)
+    : runs;
+  const visibleRuns = recentRuns.filter(r => !status || r.status === status);
   const names = new Map(flows.map((w) => [w.id, w.name]));
   return (
     <>
@@ -534,7 +541,7 @@ function Dashboard({
                 <div className="tiles">
                   {["SUCCEEDED", "FAILED", "RUNNING"].map((s) => (
                     <div className="metric" key={s}>
-                      {runs.filter((r) => r.status === s).length}
+                      {recentRuns.filter((r) => r.status === s).length}
                       <small>
                         {s.toLowerCase()} · latest {runs.length} runs
                       </small>

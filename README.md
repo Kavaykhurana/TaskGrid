@@ -1,6 +1,6 @@
 # TaskGrid
 
-Build a directed workflow on a React Flow canvas, schedule it in UTC, or invoke it from a signed webhook. Inspect task outputs, attempts and failures as the run progresses. The Java 21 backend uses Spring Boot 4, Hibernate, JDBC and Flyway.
+Build a directed workflow on a React Flow canvas, schedule it in UTC, or invoke it from a signed webhook. Search workflows by name, review recent activity and filter executions by status. Inspect task outputs, attempts and failures as the run progresses. The Java 21 backend uses Spring Boot 4, Hibernate, JDBC and Flyway.
 
 ![Visual editor with a connected three-step graph](docs/editor.png)
 
