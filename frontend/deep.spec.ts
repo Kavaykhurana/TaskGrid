@@ -283,3 +283,18 @@ test('a temporary refresh outage preserves the unsaved workflow',async({page})=>
   await page.getByRole('button',{name:'Save',exact:true}).click()
   await expect(page.getByText(/Saved · v\d+/)).toBeVisible()
 })
+
+test('repeat visits render the public shell offline without caching API data',async({page,context})=>{
+  await page.goto(base)
+  await page.getByLabel('Email',{exact:true}).waitFor()
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready})
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByLabel('Email',{exact:true})).toBeVisible()
+  const paths=await page.evaluate(async()=>{
+    const cache=await caches.open((await caches.keys()).find(k=>k.startsWith('taskgrid-'))!)
+    return (await cache.keys()).map(r=>new URL(r.url).pathname)
+  })
+  expect(paths).toContain('/')
+  expect(paths.every(p=>p==='/'||p.startsWith('/assets/'))).toBe(true)
+})

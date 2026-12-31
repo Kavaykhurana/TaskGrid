@@ -90,7 +90,7 @@ function App() {
     return () => window.removeEventListener("expired", clear);
   }, []);
   const space = spaces.find((w) => w.id === active);
-  if (!ready) return <main>Opening TaskGrid…</main>;
+
   if (!space)
     return (
       <div className="auth">
@@ -140,8 +140,8 @@ function App() {
           </label>
           <small>Use 10–72 bytes for your password.</small>
           {register && <label className="sampleChoice"><input type="checkbox" name="samples" defaultChecked /> Include a sample workspace with four workflows</label>}
-          <button className="primary" disabled={busy}>
-            {register ? "Create account" : "Sign in"}
+          <button className="primary" disabled={busy || !ready}>
+            {!ready ? "Connecting…" : register ? "Create account" : "Sign in"}
             <ArrowUpRight />
           </button>
           <button type="button" disabled={busy} onClick={() => { fail(""); toggle(!register); }}>
@@ -848,3 +848,6 @@ function SettingsPanel({
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
